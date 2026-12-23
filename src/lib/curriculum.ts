@@ -1,6 +1,7 @@
+import type { BiomeId } from '@/theme/world';
 import type { CourseData, NodeState, Step, Unit } from '@/types';
 
-import { courseDatas } from './content';
+import { biomeOf, courseDatas } from './content';
 
 /** One course ready for the UI: its info, units, and its units flattened into one ordered list of steps. */
 export interface Course {
@@ -9,6 +10,8 @@ export interface Course {
   subtitle: string;
   description: string;
   icon: string;
+  /** Scenery of the course's world. */
+  biome: BiomeId;
   rewards: CourseData['rewards'];
   units: Unit[];
   /** L1 L2 L3 L4 L5 Quiz, L1 L2 … */
@@ -41,7 +44,7 @@ function buildCourse(data: CourseData): Course {
       quiz: unit.quiz,
     });
   });
-  return { ...data.course, rewards: data.rewards, units: data.units, steps };
+  return { ...data.course, biome: biomeOf(data), rewards: data.rewards, units: data.units, steps };
 }
 
 export const courses: Course[] = courseDatas.map(buildCourse);
@@ -53,6 +56,13 @@ const stepById = new Map(courses.flatMap((c) => c.steps).map((s) => [s.id, s]));
 
 export function getCourse(id: string | null | undefined): Course | undefined {
   return id ? courseById.get(id) : undefined;
+}
+
+/** A step's short name: "1.3 Greetings" for a lesson (unit 1, lesson 3), "Шалгалт · Бүлэг 1" for a unit's quiz. */
+export function stepLabel(step: Step): string {
+  return step.kind === 'lesson'
+    ? `${step.unitIndex + 1}.${step.indexInUnit + 1} ${step.lesson?.title ?? ''}`.trim()
+    : `Шалгалт · Бүлэг ${step.unitIndex + 1}`;
 }
 
 /** Looks up a step in any course. Ids are unique across all courses. */

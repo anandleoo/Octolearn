@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   FadeInDown,
@@ -8,9 +8,11 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
+import { CHARACTERS, type CharacterId } from '@/lib/characters';
 import { radius, useTheme } from '@/theme';
 
 import { AppText } from '../ui/AppText';
+import { CharacterFigure } from '../voxel/CharacterFigure';
 import { Button } from '../ui/Button';
 import { Icon, type IconName } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
@@ -30,8 +32,47 @@ interface ResultViewProps {
   onPrimary: () => void;
   secondaryLabel?: string;
   onSecondary?: () => void;
-  /** `cancel` for a plain dismiss (Close); `secondary` (violet) for another real choice such as Retry. */
+  /** `cancel` for a plain dismiss (Close); `secondary` (accent outline) for another real choice such as Retry. */
   secondaryVariant?: 'secondary' | 'cancel';
+  /** Drawn in the badge instead of the icon (the learner's character, celebrating). */
+  hero?: ReactNode;
+  /** Characters this result just unlocked, announced under the reward. */
+  unlocked?: readonly CharacterId[];
+}
+
+/** "Тарвага" or "Тарвага, Хонь": the names of newly unlocked characters, in collection order. */
+function unlockedNames(ids: readonly CharacterId[]): string {
+  return CHARACTERS.filter((character) => ids.includes(character.id))
+    .map((character) => character.name)
+    .join(', ');
+}
+
+/** A new character was earned: shown on the result screen of the lesson or quiz that earned it. */
+function UnlockBanner({ ids }: { ids: readonly CharacterId[] }) {
+  const { colors } = useTheme();
+  const first = ids[0];
+  if (!first) return null;
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(280).delay(480)}
+      accessible
+      accessibilityLabel={`Шинэ дүр нээгдлээ: ${unlockedNames(ids)}`}
+      style={[styles.unlock, { backgroundColor: colors.rewardSoft, borderColor: colors.reward }]}
+    >
+      <CharacterFigure id={first} size={52} />
+      <View style={styles.unlockText}>
+        <AppText variant="overline" style={{ color: colors.rewardText }}>
+          ШИНЭ ДҮР НЭЭГДЛЭЭ
+        </AppText>
+        <AppText variant="heading" numberOfLines={1}>
+          {unlockedNames(ids)}
+        </AppText>
+        <AppText variant="caption" color="textMuted">
+          «Дүрүүд» хэсгээс сонгоорой
+        </AppText>
+      </View>
+    </Animated.View>
+  );
 }
 
 /**
@@ -51,6 +92,8 @@ export function ResultView({
   secondaryLabel,
   onSecondary,
   secondaryVariant = 'secondary',
+  hero,
+  unlocked = [],
 }: ResultViewProps) {
   const { colors } = useTheme();
   const badge = useSharedValue(0);
@@ -71,16 +114,13 @@ export function ResultView({
         <Animated.View
           style={[
             styles.badge,
-            { backgroundColor: tone === 'reward' ? soft : main, borderColor: tone === 'reward' ? main : 'transparent' },
+            hero
+              ? { backgroundColor: soft, borderColor: 'transparent' }
+              : { backgroundColor: tone === 'reward' ? soft : main, borderColor: tone === 'reward' ? main : 'transparent' },
             badgeStyle,
           ]}
         >
-          <Icon
-            name={icon}
-            size={56}
-            color={tone === 'reward' ? main : '#FFFFFF'}
-            strokeWidth={3}
-          />
+          {hero ?? <Icon name={icon} size={56} color={tone === 'reward' ? main : colors.onAccent} strokeWidth={3} />}
         </Animated.View>
         <Animated.View entering={FadeInDown.duration(280).delay(250)} style={styles.texts}>
           <AppText variant="display" align="center">
@@ -100,6 +140,7 @@ export function ResultView({
             <Pill label={xpLabel} icon="xp" tone={tone === 'fail' ? 'muted' : 'accent'} />
           </Animated.View>
         )}
+        <UnlockBanner ids={unlocked} />
       </View>
       <Animated.View entering={FadeInDown.duration(280).delay(550)} style={styles.actions}>
         {secondaryLabel && onSecondary && (
@@ -123,5 +164,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   texts: { gap: 8, alignItems: 'center' },
+  unlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    alignSelf: 'stretch',
+    padding: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+  },
+  unlockText: { flex: 1, gap: 1 },
   actions: { gap: 12, paddingHorizontal: 20, paddingBottom: 20 },
 });

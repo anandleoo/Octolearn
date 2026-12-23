@@ -19,7 +19,7 @@ interface StateViewProps {
   onAction?: () => void;
   secondaryLabel?: string;
   onSecondary?: () => void;
-  /** `cancel` for a plain dismiss (Back / Close); `secondary` (violet) for another real choice. */
+  /** `cancel` for a plain dismiss (Back / Close); `secondary` (accent outline) for another real choice. */
   secondaryVariant?: 'secondary' | 'cancel';
   /** Smaller layout for inside a card or the video area. */
   compact?: boolean;

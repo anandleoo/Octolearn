@@ -3,6 +3,7 @@ import { Appearance } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { STORAGE_KEYS } from '@/config/brand';
 import { DEFAULT_SKIP, sanitizeSkip, type SkipSeconds } from '@/lib/videoSkip';
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
@@ -31,7 +32,10 @@ function applyAppearance(mode: AppearanceMode) {
   }
 }
 
-/** Device preferences (not tied to an account): theme and vibration feedback. */
+/**
+ * Device preferences (not tied to an account): theme, vibration feedback and the video skip length.
+ * They say nothing about the person, so they are kept unencrypted; everything personal is encrypted.
+ */
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
@@ -46,7 +50,7 @@ export const useSettingsStore = create<SettingsState>()(
       setSkipSeconds: (skipSeconds) => set({ skipSeconds: sanitizeSkip(skipSeconds) }),
     }),
     {
-      name: 'octolearn.settings.v1',
+      name: STORAGE_KEYS.settings,
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ appearance, haptics, skipSeconds }) => ({ appearance, haptics, skipSeconds }),

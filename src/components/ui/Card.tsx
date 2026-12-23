@@ -5,7 +5,7 @@ import { radius, useTheme } from '@/theme';
 
 interface CardProps {
   children: ReactNode;
-  /** outlined: white with a thin border. soft: flat grey block. accent: solid violet. */
+  /** outlined: white with a thin border. soft: flat grey block. accent: solid accent colour. */
   tone?: 'outlined' | 'soft' | 'accent';
   style?: StyleProp<ViewStyle>;
 }

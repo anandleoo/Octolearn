@@ -1,14 +1,26 @@
 import { create } from 'zustand';
 
-import { mutateUsers, readUsers } from '@/db/userDb';
-import { hashPassword, newId, newSalt } from '@/lib/passwordHash';
+import { STORAGE_KEYS } from '@/config/brand';
+import { encryptedStorage } from '@/db/encryptedStorage';
+import { mutateUsers, readUsers, removeLegacyData } from '@/db/userDb';
+import { newId, newSaltHex } from '@/lib/crypto/random';
+import {
+  clearFailures,
+  recordFailure,
+  sanitizeThrottle,
+  secondsLocked,
+  throttleKey,
+  type ThrottleState,
+} from '@/lib/loginThrottle';
+import { DECOY_PASSWORD_HASH, hashPassword, needsRehash, verifyPassword } from '@/lib/passwordHash';
 import { secureStorage } from '@/lib/secureStorage';
 import { sanitizeBio, sanitizeName } from '@/lib/security';
-import { safeEqual, type UserRecord } from '@/lib/users';
+import { createSession, readSession } from '@/lib/session';
+import type { UserRecord } from '@/lib/users';
 import { normalizeEmail, validateEmail, validateName, validatePassword } from '@/lib/validation';
 import { deleteProgressFor, detachProgress, loadProgressFor } from '@/store/progressStore';
 
-/** What the screens may see. The salt and password hash never leave the database layer. */
+/** What the screens may see. The password hash never leaves the database layer. */
 export interface Account {
   id: string;
   name: string;
@@ -22,44 +34,62 @@ const fail = (error: string): AuthResult => ({ ok: false, error });
 
 /** Skeleton screens stay at least this long, so loading reads as intentional instead of a flicker. */
 const MIN_SKELETON_MS = 500;
-const SESSION_KEY = 'octolearn.session';
-const REMEMBERED_EMAIL_KEY = 'octolearn.remembered-email';
-const BAD_LOGIN = 'Имэйл эсвэл нууц үг буруу байна';
+
+const MESSAGES = {
+  badLogin: 'Имэйл эсвэл нууц үг буруу байна',
+  locked: (seconds: number) => `Олон удаа буруу оруулсан. ${seconds} секундын дараа дахин оролдоно уу`,
+  signInRequired: 'Нэвтэрсэн байх шаардлагатай',
+  emailTaken: 'Энэ имэйл хаяг бүртгэлтэй байна',
+  wrongPassword: 'Нууц үг буруу байна',
+  wrongCurrentPassword: 'Одоогийн нууц үг буруу байна',
+  passwordForEmail: 'Имэйл солихын тулд нууц үгээ оруулна уу',
+  /** Shown for anything unexpected; the details are logged, never shown. */
+  unexpected: 'Алдаа гарлаа. Дахин оролдоно уу',
+} as const;
 
 const toAccount = ({ id, name, email, bio, createdAt }: UserRecord): Account => ({ id, name, email, bio, createdAt });
 
-/** The signed-in user's id lives in the OS secure store (Keychain / Keystore), not in plain storage. */
+/** The signed-in user (and an expiry) lives in the OS secure store, never in plain storage. */
 const session = {
-  save: (id: string) => secureStorage.set(SESSION_KEY, id),
-  read: () => secureStorage.get(SESSION_KEY),
-  clear: () => secureStorage.remove(SESSION_KEY),
+  save: (userId: string) => secureStorage.set(STORAGE_KEYS.session, createSession(userId, Date.now())),
+  read: async () => readSession(await secureStorage.get(STORAGE_KEYS.session), Date.now()),
+  clear: () => secureStorage.remove(STORAGE_KEYS.session),
 };
 
 /** The email "Remember me" pre-fills on the sign-in form. Survives signing out; cleared if Remember me is off. */
 const remembered = {
-  save: (email: string) => secureStorage.set(REMEMBERED_EMAIL_KEY, email),
-  read: () => secureStorage.get(REMEMBERED_EMAIL_KEY),
-  clear: () => secureStorage.remove(REMEMBERED_EMAIL_KEY),
+  save: (email: string) => secureStorage.set(STORAGE_KEYS.rememberedEmail, email),
+  read: () => secureStorage.get(STORAGE_KEYS.rememberedEmail),
+  clear: () => secureStorage.remove(STORAGE_KEYS.rememberedEmail),
 };
 
-/** Slow down password guessing: 5 wrong tries on one email locks it for a while, longer each time. */
-const MAX_FAILS = 5;
-const attempts = new Map<string, { fails: number; lockedUntil: number; locks: number }>();
+/** Failed sign-in counters, saved encrypted so a lockout survives closing the app. */
+const throttle = {
+  async load(): Promise<ThrottleState> {
+    try {
+      const text = await encryptedStorage.getItem(STORAGE_KEYS.loginThrottle);
+      return sanitizeThrottle(text ? JSON.parse(text) : null, Date.now());
+    } catch {
+      return {};
+    }
+  },
+  async save(state: ThrottleState): Promise<void> {
+    try {
+      await encryptedStorage.setItem(STORAGE_KEYS.loginThrottle, JSON.stringify(state));
+    } catch {
+      // Losing one counter update is better than blocking sign-in.
+    }
+  },
+};
 
-function lockedSeconds(email: string): number {
-  const entry = attempts.get(email);
-  return entry && entry.lockedUntil > Date.now() ? Math.ceil((entry.lockedUntil - Date.now()) / 1000) : 0;
-}
-
-function recordFailure(email: string) {
-  const entry = attempts.get(email) ?? { fails: 0, lockedUntil: 0, locks: 0 };
-  entry.fails += 1;
-  if (entry.fails >= MAX_FAILS) {
-    entry.locks += 1;
-    entry.fails = 0;
-    entry.lockedUntil = Date.now() + Math.min(300, 15 * 2 ** entry.locks) * 1000;
+/** Runs an action and turns any unexpected error into a generic message (the details go to the dev console). */
+async function guarded(action: () => Promise<AuthResult>): Promise<AuthResult> {
+  try {
+    return await action();
+  } catch (error) {
+    if (__DEV__) console.warn('[auth]', error);
+    return fail(MESSAGES.unexpected);
   }
-  attempts.set(email, entry);
 }
 
 interface AuthState {
@@ -87,7 +117,6 @@ export const useAuthStore = create<AuthState>()((set, get) => {
    */
   const enter = async (record: UserRecord, remember: boolean) => {
     // Show the app right away with skeleton placeholders, and fill it in once the saved progress has loaded.
-    // The short minimum keeps the placeholders from flashing for a split second.
     set({ status: 'signedIn', user: toAccount(record), progressReady: false, rememberedEmail: remember ? record.email : null });
     await Promise.all([loadProgressFor(record.id), new Promise((resolve) => setTimeout(resolve, MIN_SKELETON_MS))]);
     if (remember) {
@@ -103,8 +132,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
   /** Re-checks a password against the stored hash. Used before anything sensitive. */
   const passwordMatches = async (userId: string, password: string) => {
     const record = (await readUsers()).find((u) => u.id === userId);
-    if (!record) return false;
-    return safeEqual(await hashPassword(password, record.salt), record.passwordHash);
+    return record ? verifyPassword(password, record.passwordHash) : false;
   };
 
   return {
@@ -114,57 +142,73 @@ export const useAuthStore = create<AuthState>()((set, get) => {
     progressReady: false,
 
     restore: async () => {
-      const [id, email] = await Promise.all([session.read(), remembered.read()]);
-      const record = id ? (await readUsers()).find((u) => u.id === id) : undefined;
-      if (record) await enter(record, true);
-      else set({ status: 'signedOut', user: null, rememberedEmail: email });
-    },
-
-    signUp: async ({ name, email, password, remember }) => {
-      const nameError = validateName(name);
-      const emailError = validateEmail(email);
-      const passwordError = validatePassword(password);
-      if (nameError || emailError || passwordError) return fail(nameError ?? emailError ?? passwordError ?? '');
-
-      const clean = sanitizeName(name) ?? '';
-      const address = normalizeEmail(email);
-      const salt = newSalt();
-      const record: UserRecord = {
-        id: newId(),
-        name: clean,
-        email: address,
-        bio: '',
-        salt,
-        passwordHash: await hashPassword(password, salt),
-        createdAt: new Date().toISOString(),
-      };
-      const created = await mutateUsers((users) =>
-        users.some((u) => u.email === address)
-          ? { users, result: false }
-          : { users: [...users, record], result: true },
-      );
-      if (!created) return fail('Энэ имэйл хаяг бүртгэлтэй байна');
-      await enter(record, remember);
-      return { ok: true };
-    },
-
-    signIn: async ({ email, password, remember }) => {
-      const address = normalizeEmail(email);
-      if (!address || !password) return fail(BAD_LOGIN);
-      const wait = lockedSeconds(address);
-      if (wait > 0) return fail(`Олон удаа буруу оруулсан. ${wait} секундын дараа дахин оролдоно уу`);
-
-      const record = (await readUsers()).find((u) => u.email === address);
-      // Hash even when the email is unknown, so the reply takes the same time and reveals nothing.
-      const hash = await hashPassword(password, record?.salt ?? '0'.repeat(32));
-      if (!record || !safeEqual(hash, record.passwordHash)) {
-        recordFailure(address);
-        return fail(BAD_LOGIN);
+      try {
+        await removeLegacyData();
+        const [userId, email] = await Promise.all([session.read(), remembered.read()]);
+        const record = userId ? (await readUsers()).find((u) => u.id === userId) : undefined;
+        // Entering again also renews the session, so a learner who keeps using the app stays signed in.
+        if (record) await enter(record, true);
+        else set({ status: 'signedOut', user: null, rememberedEmail: email });
+      } catch (error) {
+        if (__DEV__) console.warn('[auth] restore failed', error);
+        set({ status: 'signedOut', user: null });
       }
-      attempts.delete(address);
-      await enter(record, remember);
-      return { ok: true };
     },
+
+    signUp: ({ name, email, password, remember }) =>
+      guarded(async () => {
+        const problem = validateName(name) ?? validateEmail(email) ?? validatePassword(password);
+        if (problem) return fail(problem);
+
+        const address = normalizeEmail(email);
+        const record: UserRecord = {
+          id: newId(),
+          name: sanitizeName(name) ?? '',
+          email: address,
+          bio: '',
+          passwordHash: await hashPassword(password, newSaltHex()),
+          createdAt: new Date().toISOString(),
+        };
+        const created = await mutateUsers((users) =>
+          users.some((u) => u.email === address) ? { users, result: false } : { users: [...users, record], result: true },
+        );
+        if (!created) return fail(MESSAGES.emailTaken);
+        await enter(record, remember);
+        return { ok: true };
+      }),
+
+    signIn: ({ email, password, remember }) =>
+      guarded(async () => {
+        const address = normalizeEmail(email);
+        if (!address || !password) return fail(MESSAGES.badLogin);
+        const key = throttleKey(address);
+        const attempts = await throttle.load();
+        const wait = secondsLocked(attempts, key, Date.now());
+        if (wait > 0) return fail(MESSAGES.locked(wait));
+
+        const record = (await readUsers()).find((u) => u.email === address);
+        // Check a decoy hash when the email is unknown, so the answer takes the same time and reveals nothing.
+        const hashStarted = Date.now();
+        const matches = await verifyPassword(password, record?.passwordHash ?? DECOY_PASSWORD_HASH);
+        // For tuning PASSWORD_HASH_COST on real phones: aim for well under a second on a mid-range device.
+        if (__DEV__) console.info(`[auth] password check took ${Date.now() - hashStarted} ms`);
+        if (!record || !matches) {
+          await throttle.save(recordFailure(attempts, key, Date.now()));
+          return fail(MESSAGES.badLogin);
+        }
+        await throttle.save(clearFailures(attempts, key));
+
+        // Hashes made with an older, cheaper cost are upgraded while the password is at hand.
+        if (needsRehash(record.passwordHash)) {
+          const upgraded = await hashPassword(password, newSaltHex());
+          await mutateUsers((users) => ({
+            users: users.map((u) => (u.id === record.id ? { ...u, passwordHash: upgraded } : u)),
+            result: null,
+          }));
+        }
+        await enter(record, remember);
+        return { ok: true };
+      }),
 
     signOut: async () => {
       await session.clear();
@@ -172,63 +216,65 @@ export const useAuthStore = create<AuthState>()((set, get) => {
       set({ status: 'signedOut', user: null, progressReady: false });
     },
 
-    updateProfile: async ({ name, email, bio, password }) => {
-      const user = get().user;
-      if (!user) return fail('Нэвтэрсэн байх шаардлагатай');
-      const problem = validateName(name) ?? validateEmail(email);
-      if (problem) return fail(problem);
+    updateProfile: ({ name, email, bio, password }) =>
+      guarded(async () => {
+        const user = get().user;
+        if (!user) return fail(MESSAGES.signInRequired);
+        const problem = validateName(name) ?? validateEmail(email);
+        if (problem) return fail(problem);
 
-      const cleanName = sanitizeName(name) ?? '';
-      const cleanBio = sanitizeBio(bio);
-      const address = normalizeEmail(email);
-      if (address !== user.email) {
-        if (!password) return fail('Имэйл солихын тулд нууц үгээ оруулна уу');
-        if (!(await passwordMatches(user.id, password))) return fail('Нууц үг буруу байна');
-      }
+        const cleanName = sanitizeName(name) ?? '';
+        const cleanBio = sanitizeBio(bio);
+        const address = normalizeEmail(email);
+        if (address !== user.email) {
+          if (!password) return fail(MESSAGES.passwordForEmail);
+          if (!(await passwordMatches(user.id, password))) return fail(MESSAGES.wrongPassword);
+        }
 
-      const saved = await mutateUsers((users) => {
-        if (users.some((u) => u.id !== user.id && u.email === address)) return { users, result: false };
-        return {
-          users: users.map((u) => (u.id === user.id ? { ...u, name: cleanName, email: address, bio: cleanBio } : u)),
-          result: true,
-        };
-      });
-      if (!saved) return fail('Энэ имэйл хаяг бүртгэлтэй байна');
-      // Keep the remembered email in step with the new address.
-      if (get().rememberedEmail === user.email) {
-        await remembered.save(address);
-        set({ rememberedEmail: address });
-      }
-      set({ user: { ...user, name: cleanName, email: address, bio: cleanBio } });
-      return { ok: true };
-    },
+        const saved = await mutateUsers((users) => {
+          if (users.some((u) => u.id !== user.id && u.email === address)) return { users, result: false };
+          return {
+            users: users.map((u) => (u.id === user.id ? { ...u, name: cleanName, email: address, bio: cleanBio } : u)),
+            result: true,
+          };
+        });
+        if (!saved) return fail(MESSAGES.emailTaken);
+        // Keep the remembered email in step with the new address.
+        if (get().rememberedEmail === user.email) {
+          await remembered.save(address);
+          set({ rememberedEmail: address });
+        }
+        set({ user: { ...user, name: cleanName, email: address, bio: cleanBio } });
+        return { ok: true };
+      }),
 
-    changePassword: async (current, next) => {
-      const user = get().user;
-      if (!user) return fail('Нэвтэрсэн байх шаардлагатай');
-      const error = validatePassword(next);
-      if (error) return fail(error);
-      if (!(await passwordMatches(user.id, current))) return fail('Одоогийн нууц үг буруу байна');
-      const salt = newSalt();
-      const passwordHash = await hashPassword(next, salt);
-      await mutateUsers((users) => ({
-        users: users.map((u) => (u.id === user.id ? { ...u, salt, passwordHash } : u)),
-        result: null,
-      }));
-      return { ok: true };
-    },
+    changePassword: (current, next) =>
+      guarded(async () => {
+        const user = get().user;
+        if (!user) return fail(MESSAGES.signInRequired);
+        const error = validatePassword(next);
+        if (error) return fail(error);
+        if (!(await passwordMatches(user.id, current))) return fail(MESSAGES.wrongCurrentPassword);
+        const passwordHash = await hashPassword(next, newSaltHex());
+        await mutateUsers((users) => ({
+          users: users.map((u) => (u.id === user.id ? { ...u, passwordHash } : u)),
+          result: null,
+        }));
+        return { ok: true };
+      }),
 
-    deleteAccount: async (password) => {
-      const user = get().user;
-      if (!user) return fail('Нэвтэрсэн байх шаардлагатай');
-      if (!(await passwordMatches(user.id, password))) return fail('Нууц үг буруу байна');
-      await mutateUsers((users) => ({ users: users.filter((u) => u.id !== user.id), result: null }));
-      await session.clear();
-      await remembered.clear();
-      detachProgress(); // first stop saving into the file, then delete it
-      await deleteProgressFor(user.id);
-      set({ status: 'signedOut', user: null, rememberedEmail: null, progressReady: false });
-      return { ok: true };
-    },
+    deleteAccount: (password) =>
+      guarded(async () => {
+        const user = get().user;
+        if (!user) return fail(MESSAGES.signInRequired);
+        if (!(await passwordMatches(user.id, password))) return fail(MESSAGES.wrongPassword);
+        await mutateUsers((users) => ({ users: users.filter((u) => u.id !== user.id), result: null }));
+        await session.clear();
+        await remembered.clear();
+        detachProgress(); // first stop saving into the file, then delete it
+        await deleteProgressFor(user.id);
+        set({ status: 'signedOut', user: null, rememberedEmail: null, progressReady: false });
+        return { ok: true };
+      }),
   };
 });

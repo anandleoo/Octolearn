@@ -36,25 +36,26 @@ export function lastSevenDays(
   });
 }
 
-export interface Achievement {
-  id: string;
-  title: string;
-  hint: string;
-  icon: 'book' | 'trophy' | 'flame' | 'level';
-  unlocked: boolean;
-}
-
-/** Badges are derived from progress (never saved), so they always match what the learner actually did. */
-export function achievementsFrom(p: {
-  lessonsDone: number;
-  quizzesPassed: number;
-  streak: number;
-  percent: number;
-}): Achievement[] {
-  return [
-    { id: 'first-lesson', title: 'Анхны алхам', hint: 'Эхний хичээлээ дуусга', icon: 'book', unlocked: p.lessonsDone >= 1 },
-    { id: 'first-quiz', title: 'Шалгалтад тэнцсэн', hint: 'Нэг шалгалтад тэнц', icon: 'trophy', unlocked: p.quizzesPassed >= 1 },
-    { id: 'streak-3', title: '3 өдрийн streak', hint: '3 өдөр дараалан суралц', icon: 'flame', unlocked: p.streak >= 3 },
-    { id: 'course-done', title: 'Курс дүүргэгч', hint: 'Курсийг 100% дуусга', icon: 'level', unlocked: p.percent >= 100 },
-  ];
+/**
+ * Longest run of consecutive study days ever recorded. Character unlocks use this instead of the current streak,
+ * so missing a day never takes back a character that was already earned.
+ */
+export function longestStreak(activity: Record<string, number>): number {
+  const days = new Set(Object.keys(activity));
+  let longest = 0;
+  for (const key of days) {
+    const [year, month, day] = key.split('-').map(Number);
+    if (!year || !month || !day) continue;
+    const date = new Date(year, month - 1, day);
+    // Count only from the first day of each run, so every run is walked once.
+    if (days.has(dateKey(addDays(date, -1)))) continue;
+    let length = 0;
+    let cursor = date;
+    while (days.has(dateKey(cursor))) {
+      length += 1;
+      cursor = addDays(cursor, 1);
+    }
+    longest = Math.max(longest, length);
+  }
+  return longest;
 }

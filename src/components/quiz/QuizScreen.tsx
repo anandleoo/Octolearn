@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInRight, FadeInUp } from 'react-native-reanimated';
 
 import { useExit } from '@/hooks/useExit';
+import type { CharacterId } from '@/lib/characters';
 import { getCourse } from '@/lib/curriculum';
 import { haptic } from '@/lib/haptics';
 import { confirmDialog } from '@/store/confirmStore';
@@ -26,6 +27,8 @@ interface Outcome {
   percent: number;
   passed: boolean;
   xpGained: number;
+  /** Characters this attempt unlocked. */
+  unlocked: CharacterId[];
 }
 
 /** Multiple-choice quiz (brief section 3.4): one question per screen, check, feedback, result. */
@@ -95,7 +98,13 @@ export function QuizScreen({ step }: { step: Step }) {
     submitted.current = true;
     const result = submitQuiz(quiz.id, correct);
     if (!result.ok) return exit();
-    setOutcome({ correct, percent: result.percent, passed: result.passed, xpGained: result.xpGained });
+    setOutcome({
+      correct,
+      percent: result.percent,
+      passed: result.passed,
+      xpGained: result.xpGained,
+      unlocked: result.unlocked,
+    });
   };
 
   if (outcome) {
@@ -111,6 +120,7 @@ export function QuizScreen({ step }: { step: Step }) {
             detail={`${outcome.percent}%`}
             subtitle={step.index < (getCourse(step.courseId)?.steps.length ?? 0) - 1 ? 'Дараагийн бүлэг нээгдлээ' : 'Та курсийг бүрэн дуусгалаа'}
             xpLabel={outcome.xpGained > 0 ? `+${outcome.xpGained} XP` : undefined}
+            unlocked={outcome.unlocked}
             primaryLabel="Үргэлжлүүлэх"
             onPrimary={exit}
             secondaryLabel="Дахин өгөх"

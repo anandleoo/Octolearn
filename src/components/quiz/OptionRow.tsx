@@ -55,6 +55,7 @@ export function OptionRow({ letter, text, status, disabled, onPress }: OptionRow
     transform: [{ scale: bounce.value }, { translateX: shake.value }],
   }));
 
+  // The filled letter badge. onAccent is white in light mode and near-black in dark mode, where the fills are bright.
   const accent = status === 'correct' ? colors.success : status === 'wrong' ? colors.danger : colors.accent;
   const marked = status === 'selected' || status === 'correct' || status === 'wrong';
 
@@ -70,11 +71,11 @@ export function OptionRow({ letter, text, status, disabled, onPress }: OptionRow
     >
       <View style={[styles.letter, { borderColor: marked ? accent : colors.border, backgroundColor: marked ? accent : 'transparent' }]}>
         {status === 'correct' ? (
-          <Icon name="check" size={16} color="#FFFFFF" strokeWidth={2.4} />
+          <Icon name="check" size={16} color={colors.onAccent} strokeWidth={2.4} />
         ) : status === 'wrong' ? (
-          <Icon name="close" size={16} color="#FFFFFF" strokeWidth={2.6} />
+          <Icon name="close" size={16} color={colors.onAccent} strokeWidth={2.6} />
         ) : (
-          <AppText variant="caption" style={{ color: marked ? '#FFFFFF' : colors.textMuted, fontFamily: 'Nunito_800ExtraBold' }}>
+          <AppText variant="caption" style={{ color: marked ? colors.onAccent : colors.textMuted, fontFamily: 'Nunito_800ExtraBold' }}>
             {letter}
           </AppText>
         )}

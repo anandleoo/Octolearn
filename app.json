@@ -1,40 +1,40 @@
 {
   "expo": {
-    "name": "OctoLearn",
-    "slug": "octolearn",
-    "version": "1.0.2",
-    "scheme": "octolearn",
+    "name": "Hopwise",
+    "slug": "hopwise",
+    "version": "2.0.0",
+    "scheme": "hopwise",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "online.octolearn.prototype",
+      "bundleIdentifier": "mn.hopwise.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "online.octolearn.prototype",
+      "package": "mn.hopwise.app",
       "allowBackup": false,
       "adaptiveIcon": {
-        "backgroundColor": "#6C47E0",
+        "backgroundColor": "#1F64E0",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 3
+      "versionCode": 4
     },
     "web": {
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png",
-      "name": "OctoLearn",
-      "shortName": "OctoLearn",
+      "name": "Hopwise",
+      "shortName": "Hopwise",
       "lang": "mn",
-      "description": "Видео хичээл, шалгалт, XP бүхий суралцах апп.",
-      "themeColor": "#6C47E0",
+      "description": "Хичээл бүрээр нэг алхам урагшилдаг, видео хичээл ба шалгалттай суралцах апп.",
+      "themeColor": "#1F64E0",
       "backgroundColor": "#FFFFFF",
       "display": "standalone"
     },
@@ -52,14 +52,17 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
+          "imageWidth": 180,
           "backgroundColor": "#FFFFFF",
           "dark": {
-            "backgroundColor": "#101016"
+            "backgroundColor": "#0E1116"
           }
         }
       ],
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "demoAccount": true
+    }
   }
 }

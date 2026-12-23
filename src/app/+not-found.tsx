@@ -4,7 +4,7 @@ import { NotFoundIllustration } from '@/components/illustrations/StateIllustrati
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
 
-/** Any unknown link (octolearn://anything-else) lands here instead of a blank screen. */
+/** Any unknown link (hopwise://anything-else) lands here instead of a blank screen. */
 export default function NotFound() {
   const router = useRouter();
   return (

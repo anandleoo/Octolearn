@@ -4,7 +4,8 @@
     "title": "Япон хэл — Анхан шат",
     "subtitle": "Мэндчилгээ, хирагана, тоо",
     "description": "Япон хэлний үндсэн мэндчилгээ, эхний хирагана үсэг, тоо тоолохыг сурна.",
-    "icon": "languages"
+    "icon": "languages",
+    "world": "gobi"
   },
   "rewards": {
     "lessonXp": 10,

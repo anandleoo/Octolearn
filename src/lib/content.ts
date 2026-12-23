@@ -1,6 +1,7 @@
 import engA1 from '@/data/courses/eng-a1.json';
 import engA2 from '@/data/courses/eng-a2.json';
 import jpnA1 from '@/data/courses/jpn-a1.json';
+import { BIOMES, type BiomeId, DEFAULT_BIOME } from '@/theme/world';
 import type { CourseData } from '@/types';
 
 import { isAllowedVideoUrl, isPlainObject } from './security';
@@ -53,3 +54,9 @@ function loadAll(raw: unknown[]): CourseData[] {
 
 /** All courses, in the order they are offered. The first one is the default. */
 export const courseDatas: CourseData[] = loadAll([engA1, engA2, jpnA1]);
+
+/** The biome a course's world is drawn in. A missing or unknown name falls back instead of breaking the screen. */
+export function biomeOf(data: CourseData): BiomeId {
+  const requested = data.course.world;
+  return BIOMES.find((biome) => biome === requested) ?? DEFAULT_BIOME;
+}

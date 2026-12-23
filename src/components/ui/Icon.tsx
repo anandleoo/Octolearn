@@ -6,17 +6,21 @@ import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import CircleX from 'lucide-react-native/icons/circle-x';
 import Clock from 'lucide-react-native/icons/clock';
 import Eye from 'lucide-react-native/icons/eye';
 import EyeOff from 'lucide-react-native/icons/eye-off';
+import Flag from 'lucide-react-native/icons/flag';
 import Flame from 'lucide-react-native/icons/flame';
 import GraduationCap from 'lucide-react-native/icons/graduation-cap';
 import House from 'lucide-react-native/icons/house';
 import Info from 'lucide-react-native/icons/info';
 import KeyRound from 'lucide-react-native/icons/key-round';
 import Languages from 'lucide-react-native/icons/languages';
+import LocateFixed from 'lucide-react-native/icons/locate-fixed';
 import Lock from 'lucide-react-native/icons/lock';
+import LockKeyhole from 'lucide-react-native/icons/lock-keyhole';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Mail from 'lucide-react-native/icons/mail';
 import Maximize from 'lucide-react-native/icons/maximize';
@@ -24,6 +28,7 @@ import Medal from 'lucide-react-native/icons/medal';
 import Minimize from 'lucide-react-native/icons/minimize';
 import Moon from 'lucide-react-native/icons/moon';
 import Pause from 'lucide-react-native/icons/pause';
+import PawPrint from 'lucide-react-native/icons/paw-print';
 import Pencil from 'lucide-react-native/icons/pencil';
 import Play from 'lucide-react-native/icons/play';
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
@@ -66,6 +71,14 @@ const ICONS = {
   clock: Clock,
   offline: WifiOff,
   brand: GraduationCap,
+  /** The character collection tab. */
+  characters: PawPrint,
+  /** Scroll the world back to the character. */
+  locate: LocateFixed,
+  finish: Flag,
+  up: ChevronUp,
+  /** Data protection (encryption) in Settings. */
+  encrypted: LockKeyhole,
   calendar: Calendar,
   down: ChevronDown,
   eye: Eye,

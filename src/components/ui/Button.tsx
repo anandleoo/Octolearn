@@ -15,7 +15,7 @@ import { PressableScale } from './PressableScale';
 interface ButtonProps {
   label: string;
   onPress: () => void;
-  /** cancel = neutral: dark text and a dark outline (for Cancel / Close / Back), instead of the violet of `secondary`. */
+  /** cancel = neutral: dark text and a dark outline (for Cancel / Close / Back), instead of the accent colour of `secondary`. */
   variant?: 'primary' | 'secondary' | 'danger' | 'cancel';
   disabled?: boolean;
   /** Shows a spinner and ignores taps (while a request is running). */

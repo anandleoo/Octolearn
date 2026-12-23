@@ -1,27 +1,34 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 
+import { LEGACY_STORAGE_PREFIXES, STORAGE_KEYS } from '@/config/brand';
 import seed from '@/data/users.json';
 import { sanitizeUsers, type UserRecord } from '@/lib/users';
 
+import { encryptedStorage } from './encryptedStorage';
+
 /**
- * A tiny JSON "database" of accounts, saved as one JSON document on the device.
- * The first run starts from data/users.json (a demo account). Swapping this for a real API later
- * means re-implementing these three functions; no screen talks to storage directly.
+ * The on-device accounts table, stored as one encrypted JSON document (see encryptedStorage).
+ * Moving accounts to a server later means re-implementing `readUsers` and `mutateUsers`; no screen touches storage.
+ *
+ * The demo account (data/users.json) is added on first launch only while app.json's `extra.demoAccount` is true.
+ * Its password is public, so turn that flag off for any build real learners use.
  */
-const KEY = 'octolearn.db.users.v1';
+const demoAccountEnabled = Constants.expoConfig?.extra?.demoAccount === true;
 
 export async function readUsers(): Promise<UserRecord[]> {
   try {
-    const text = await AsyncStorage.getItem(KEY);
-    if (text === null) return sanitizeUsers(seed);
+    const text = await encryptedStorage.getItem(STORAGE_KEYS.users);
+    if (text === null) return demoAccountEnabled ? sanitizeUsers(seed) : [];
     return sanitizeUsers(JSON.parse(text));
-  } catch {
+  } catch (error) {
+    if (__DEV__) console.warn('[userDb] could not read accounts', error);
     return [];
   }
 }
 
 async function writeUsers(users: UserRecord[]): Promise<void> {
-  await AsyncStorage.setItem(KEY, JSON.stringify({ users }));
+  await encryptedStorage.setItem(STORAGE_KEYS.users, JSON.stringify({ users }));
 }
 
 /** Writes are queued one after another, so two quick actions can never overwrite each other. */
@@ -36,4 +43,18 @@ export function mutateUsers<T>(change: (users: UserRecord[]) => { users: UserRec
   });
   queue = run.catch(() => undefined);
   return run;
+}
+
+/**
+ * Deletes data left by the app's builds from before the rename. Those kept accounts and progress unencrypted,
+ * and their password hashes are no longer accepted, so the copies are removed rather than left readable.
+ */
+export async function removeLegacyData(): Promise<void> {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const legacy = keys.filter((key) => LEGACY_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix)));
+    if (legacy.length > 0) await AsyncStorage.multiRemove(legacy);
+  } catch {
+    // Not worth stopping the app over; it will try again on the next launch.
+  }
 }

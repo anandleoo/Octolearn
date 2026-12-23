@@ -6,13 +6,15 @@ import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { useExit } from '@/hooks/useExit';
 import { useLessonPlayback, WATCH_THRESHOLD } from '@/hooks/useLessonPlayback';
 import { checkOnline, useOnline } from '@/hooks/useOnline';
+import type { CharacterId } from '@/lib/characters';
 import { getCourse } from '@/lib/curriculum';
 import { haptic } from '@/lib/haptics';
-import { useProgressStore } from '@/store/progressStore';
+import { useProgress, useProgressStore } from '@/store/progressStore';
 import { showToast } from '@/store/toastStore';
 import { spacing } from '@/theme';
 import type { NodeState, Step } from '@/types';
 
+import { CelebratingCharacter } from '../characters/CelebratingCharacter';
 import { ResultView } from '../feedback/ResultView';
 import { AppText } from '../ui/AppText';
 import { Button } from '../ui/Button';
@@ -37,7 +39,8 @@ export function LessonScreen({ step, state }: { step: Step; state: NodeState }) 
     fail === '1' ? 'https://blocked.invalid/demo.mp4' : (lesson?.videoUrl ?? ''),
     autoplay === '1',
   );
-  const [reward, setReward] = useState<number | null>(null);
+  const [reward, setReward] = useState<{ xp: number; unlocked: CharacterId[] } | null>(null);
+  const characterId = useProgress().characterId;
   const online = useOnline();
   const [fullscreen, setFullscreen] = useState(false);
   const { failed, player, retry, seekTo } = playback;
@@ -89,7 +92,7 @@ export function LessonScreen({ step, state }: { step: Step; state: NodeState }) 
     const result = completeLesson(step.id);
     if (!result.ok) return exit(); // refused by the store's own checks
     haptic('success');
-    setReward(result.xpGained);
+    setReward({ xp: result.xpGained, unlocked: result.unlocked });
   };
 
   // Replace (not push) so the back button after a chain of lessons still returns to where you started.
@@ -113,6 +116,8 @@ export function LessonScreen({ step, state }: { step: Step; state: NodeState }) 
           tone="success"
           icon="check"
           confetti
+          hero={<CelebratingCharacter id={characterId} size={84} />}
+          unlocked={reward.unlocked}
           title="Хичээл дууслаа!"
           subtitle={
             next
@@ -121,7 +126,7 @@ export function LessonScreen({ step, state }: { step: Step; state: NodeState }) 
                 : 'Дараагийн хичээл нээгдлээ'
               : 'Та курсийг бүрэн дуусгалаа'
           }
-          xpLabel={reward > 0 ? `+${reward} XP` : undefined}
+          xpLabel={reward.xp > 0 ? `+${reward.xp} XP` : undefined}
           primaryLabel={next ? (next.kind === 'quiz' ? 'Шалгалт өгөх' : 'Дараагийн хичээл') : 'Нүүр рүү буцах'}
           onPrimary={next ? goNext : goHome}
           secondaryLabel={next ? 'Нүүр рүү буцах' : undefined}

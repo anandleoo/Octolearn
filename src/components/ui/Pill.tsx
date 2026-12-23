@@ -9,7 +9,8 @@ type Tone = 'accent' | 'reward' | 'success' | 'muted';
 
 const TONES: Record<Tone, { bg: ColorName; fg: ColorName }> = {
   accent: { bg: 'accentSoft', fg: 'accent' },
-  reward: { bg: 'rewardSoft', fg: 'reward' },
+  // `reward` itself is too light for small text on rewardSoft; rewardText passes AA contrast.
+  reward: { bg: 'rewardSoft', fg: 'rewardText' },
   success: { bg: 'successSoft', fg: 'success' },
   muted: { bg: 'surfaceAlt', fg: 'textMuted' },
 };

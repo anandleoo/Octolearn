@@ -37,6 +37,8 @@ export interface CourseData {
     description: string;
     /** Name of an icon from the app's icon set; unknown names fall back to a book. */
     icon: string;
+    /** Scenery of the course's world (see theme/world.ts). Unknown or missing values fall back to the steppe. */
+    world?: string;
   };
   rewards: { lessonXp: number; quizXp: number };
   units: Unit[];
@@ -77,4 +79,6 @@ export interface PersistedProgress {
   quizzes: Record<string, QuizRecord>;
   /** Local date (YYYY-MM-DD) -> XP earned that day. Feeds the streak and the weekly chart. */
   activity: Record<string, number>;
+  /** The character the learner picked. Whether it is unlocked is checked when it is shown, never trusted from here. */
+  characterId: string | null;
 }

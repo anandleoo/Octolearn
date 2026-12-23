@@ -6,7 +6,7 @@ import { useTheme } from '@/theme';
 /**
  * Hand-drawn SVG scenes for the error and empty pages (no stock art).
  * They share one style with ChooseCourseIllustration: ink outlines, a soft ground shadow,
- * violet as the only accent, and red used only for the thing that went wrong. Colours come from the theme, so dark mode works.
+ * the accent blue as the only accent, and red used only for the thing that went wrong. Colours come from the theme, so dark mode works.
  */
 function Scene({ width, children }: { width: number; children: (c: ReturnType<typeof useTheme>['colors']) => ReactNode }) {
   const { colors } = useTheme();

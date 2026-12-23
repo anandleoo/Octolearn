@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Switch } from 'react-native';
 
 import { ChangePasswordSheet } from '@/components/settings/ChangePasswordSheet';
 import { DeleteAccountSheet } from '@/components/settings/DeleteAccountSheet';
@@ -31,6 +31,15 @@ const APPEARANCE_OPTIONS: Option<AppearanceMode>[] = [
   { value: 'light', label: 'Цайвар', description: 'Үргэлж цайвар дэвсгэртэй', icon: 'light' },
   { value: 'dark', label: 'Харанхуй', description: 'Шөнийн тохиромжтой, нүдэнд амар', icon: 'dark' },
 ];
+
+/**
+ * How the learner's data is kept, in plain words. On the web there is no Keychain or Keystore, so the encryption
+ * key lives in the browser itself; the row says so instead of promising the same protection as the phone app.
+ */
+const DATA_PROTECTION_NOTE =
+  Platform.OS === 'web'
+    ? 'Вэб дээр шифрлэлтийн түлхүүр хөтөчид хадгалагдана. Утасны апп илүү найдвартай.'
+    : 'Бүртгэл, ахиц тань энэ төхөөрөмж дээр AES-256 шифрлэлттэй хадгалагдана.';
 
 const SKIP_SHEET_OPTIONS: Option<string>[] = SKIP_OPTIONS.map((s) => ({
   value: String(s),
@@ -119,7 +128,8 @@ export default function SettingsScreen() {
 
         <Reveal once={SCREEN} index={2}>
           <SettingsGroup title="АППЫН ТУХАЙ">
-            <SettingsRow icon="info" label="Хувилбар" value={Constants.expoConfig?.version ?? '1.0.0'} />
+            <SettingsRow icon="info" label="Хувилбар" value={Constants.expoConfig?.version ?? '—'} />
+            <SettingsRow icon="encrypted" label="Мэдээллийн хамгаалалт" description={DATA_PROTECTION_NOTE} />
           </SettingsGroup>
         </Reveal>
 

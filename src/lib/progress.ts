@@ -1,5 +1,6 @@
 import type { PersistedProgress, QuizRecord } from '@/types';
 
+import { activeCharacter, isCharacterId, isUnlocked, type UnlockStats } from './characters';
 import {
   type Completion,
   computeAllStates,
@@ -10,7 +11,7 @@ import {
   isStepDone,
 } from './curriculum';
 import { DATE_KEY_PATTERN } from './dates';
-import { levelFromXp, streakFromActivity } from './gamification';
+import { levelFromXp, longestStreak, streakFromActivity } from './gamification';
 import { clampInt, isPlainObject } from './security';
 
 export const emptyProgress = (): PersistedProgress => ({
@@ -18,6 +19,7 @@ export const emptyProgress = (): PersistedProgress => ({
   completedLessons: [],
   quizzes: {},
   activity: {},
+  characterId: null,
 });
 
 const MAX_ACTIVITY_DAYS = 400;
@@ -42,6 +44,8 @@ export function sanitizeProgress(raw: unknown): PersistedProgress {
   if (typeof raw.activeCourseId === 'string' && getCourse(raw.activeCourseId)) {
     clean.activeCourseId = raw.activeCourseId;
   }
+  // Only a known character name is kept; whether it is unlocked is decided when it is shown.
+  if (isCharacterId(raw.characterId)) clean.characterId = raw.characterId;
 
   // Only known quizzes, only whole numbers in a sane range.
   if (isPlainObject(raw.quizzes)) {
@@ -167,6 +171,16 @@ export function summarize(p: PersistedProgress, today: Date) {
     ? Math.round(attempted.reduce((sum, r) => sum + r.bestPercent, 0) / attempted.length)
     : null;
   const current = course ? courseStats.get(course.id) : undefined;
+  const levelInfo = levelFromXp(xp);
+  const unlockStats: UnlockStats = {
+    lessonsDone: p.completedLessons.length,
+    quizzesPassed,
+    bestStreak: longestStreak(p.activity),
+    level: levelInfo.level,
+    perfectQuizzes: attempted.filter((record) => record.bestPercent >= 100).length,
+    coursesCompleted: [...courseStats.values()].filter((stats) => stats.completedSteps === stats.totalSteps).length,
+    totalCourses: courses.length,
+  };
 
   return {
     course,
@@ -174,7 +188,7 @@ export function summarize(p: PersistedProgress, today: Date) {
     states,
     activeStep: course ? activeStepByCourse.get(course.id) : undefined,
     xp,
-    ...levelFromXp(xp),
+    ...levelInfo,
     streak: streakFromActivity(p.activity, today),
     lessonsDone: p.completedLessons.length,
     quizzesPassed,
@@ -182,6 +196,9 @@ export function summarize(p: PersistedProgress, today: Date) {
     completedSteps: current?.completedSteps ?? 0,
     totalSteps: current?.totalSteps ?? 0,
     percent: current?.percent ?? 0,
+    unlockStats,
+    /** The character to draw: the learner's pick while it is unlocked, else the starter. */
+    characterId: activeCharacter(isCharacterId(p.characterId) ? p.characterId : null, unlockStats),
   };
 }
 
@@ -280,4 +297,38 @@ function addActivity(
 export function applySetCourse(p: PersistedProgress, courseId: string | null): PersistedProgress | null {
   if (courseId !== null && !getCourse(courseId)) return null;
   return { ...p, activeCourseId: courseId };
+}
+
+/** Picks the character to play as. Unknown or still-locked characters are refused. */
+export function applySelectCharacter(p: PersistedProgress, characterId: string, today: Date): PersistedProgress | null {
+  if (!isCharacterId(characterId)) return null;
+  if (!isUnlocked(characterId, summarize(p, today).unlockStats)) return null;
+  return { ...p, characterId };
+}
+
+/**
+ * Joins two copies of one learner's progress: this device's and another's, once accounts sync through a server.
+ * Progress only ever grows, so the join never loses work and gives the same answer in any order and when repeated:
+ * finished lessons are combined, the better quiz score and the larger attempt count win, and each day keeps the
+ * larger XP figure. Choices (course, character) keep this device's value when it has one.
+ * The result goes through sanitizeProgress, so the joined copy still obeys the unlock order.
+ */
+export function mergeProgress(local: PersistedProgress, remote: PersistedProgress): PersistedProgress {
+  const quizzes: Record<string, QuizRecord> = { ...remote.quizzes };
+  for (const [id, record] of Object.entries(local.quizzes)) {
+    const other = quizzes[id];
+    quizzes[id] = other
+      ? { bestPercent: Math.max(record.bestPercent, other.bestPercent), attempts: Math.max(record.attempts, other.attempts) }
+      : record;
+  }
+  const activity: Record<string, number> = { ...remote.activity };
+  for (const [day, xp] of Object.entries(local.activity)) activity[day] = Math.max(xp, activity[day] ?? 0);
+
+  return sanitizeProgress({
+    activeCourseId: local.activeCourseId ?? remote.activeCourseId,
+    characterId: local.characterId ?? remote.characterId,
+    completedLessons: [...new Set([...local.completedLessons, ...remote.completedLessons])],
+    quizzes,
+    activity,
+  });
 }

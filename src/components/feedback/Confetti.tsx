@@ -47,7 +47,7 @@ export function Confetti() {
   const { width, height } = useWindowDimensions();
   const { colors } = useTheme();
   const palette = useMemo(
-    () => [colors.accent, colors.success, colors.reward, colors.danger, '#3B9AE1'],
+    () => [colors.accent, colors.success, colors.reward, colors.danger, colors.accentSoft],
     [colors],
   );
   return (

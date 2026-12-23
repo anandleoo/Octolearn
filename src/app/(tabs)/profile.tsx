@@ -2,10 +2,10 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { ProfileSkeleton } from '@/components/skeletons/ProfileSkeleton';
-import { TAB_BAR_CLEARANCE } from '@/components/navigation/FloatingTabBar';
+import { CollectionPreview } from '@/components/characters/CollectionPreview';
 import { CollapsingHeader } from '@/components/navigation/CollapsingHeader';
-import { AchievementList } from '@/components/profile/AchievementList';
+import { TAB_BAR_CLEARANCE } from '@/components/navigation/FloatingTabBar';
+import { ProfileSkeleton } from '@/components/skeletons/ProfileSkeleton';
 import { WeeklyChart } from '@/components/profile/WeeklyChart';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
@@ -20,14 +20,14 @@ import { Screen } from '@/components/ui/Screen';
 import { StatTile } from '@/components/ui/StatTile';
 import { useScreenScroll } from '@/hooks/useTabBarCollapse';
 import { monthYearMn } from '@/lib/dates';
-import { achievementsFrom, lastSevenDays, XP_PER_LEVEL } from '@/lib/gamification';
+import { lastSevenDays, XP_PER_LEVEL } from '@/lib/gamification';
 import { useAuthStore } from '@/store/authStore';
 import { useProgress } from '@/store/progressStore';
 import { useTheme } from '@/theme';
 
 const SCREEN = 'profile';
 
-/** Profile: who you are, your numbers, this week's activity and badges. Account changes live in Settings. */
+/** Profile: who you are, your numbers, this week's activity and your characters. Account changes live in Settings. */
 export default function ProfileScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -60,7 +60,7 @@ export default function ProfileScreen() {
         <Reveal once={SCREEN} index={1}>
           <Card style={styles.hero}>
             <View style={styles.identity}>
-              <Avatar name={user.name} size={72} />
+              <Avatar name={user.name} size={72} characterId={p.characterId} />
               <View style={styles.identityText}>
                 <AppText variant="title" numberOfLines={1}>
                   {user.name}
@@ -113,10 +113,7 @@ export default function ProfileScreen() {
         </Reveal>
 
         <Reveal once={SCREEN} index={4}>
-          <Card style={styles.card}>
-            <AppText variant="heading">Амжилтууд</AppText>
-            <AchievementList items={achievementsFrom(p)} />
-          </Card>
+          <CollectionPreview stats={p.unlockStats} onOpen={() => router.navigate('/characters')} />
         </Reveal>
       </Animated.ScrollView>
     </Screen>

@@ -1,93 +1,77 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef } from 'react';
-import { useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedRef } from 'react-native-reanimated';
+import { useRouter } from 'expo-router';
+import { useCallback } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NoCourseState } from '@/components/courses/NoCourseState';
-import { TAB_BAR_CLEARANCE } from '@/components/navigation/FloatingTabBar';
-import { PathUnit } from '@/components/pathway/PathUnit';
+import { HomeHeader } from '@/components/home/HomeHeader';
+import { NEXT_STEP_CARD_HEIGHT, NextStepCard } from '@/components/home/NextStepCard';
+import { tabBarTop } from '@/components/navigation/FloatingTabBar';
 import { HomeSkeleton } from '@/components/skeletons/HomeSkeleton';
-import { ProgressHeader } from '@/components/pathway/ProgressHeader';
 import { Screen } from '@/components/ui/Screen';
-import { useScreenScroll } from '@/hooks/useTabBarCollapse';
+import { CrossingWorld } from '@/components/world/CrossingWorld';
 import type { Course } from '@/lib/curriculum';
-import { LIST_TOP_PADDING, scrollYForStep } from '@/lib/pathLayout';
 import { useAuthStore } from '@/store/authStore';
 import { useProgress } from '@/store/progressStore';
 import { showToast } from '@/store/toastStore';
 import type { Step } from '@/types';
 
-/** Home: the zig-zag path of the selected course (brief 3.1) with the progress header on top (3.2). */
+/** Space between the next-step card and the tab bar. */
+const CARD_GAP = 10;
+
+/** Home: the selected course as a world to cross, with the progress header on top and the next step below. */
 export default function HomeScreen() {
   const { course } = useProgress();
   const ready = useAuthStore((s) => s.progressReady);
-  return <Screen>{!ready ? <HomeSkeleton /> : course ? <CoursePath course={course} /> : <NoCourseState />}</Screen>;
+  return <Screen>{!ready ? <HomeSkeleton /> : course ? <CourseWorld course={course} /> : <NoCourseState />}</Screen>;
 }
 
-function CoursePath({ course }: { course: Course }) {
+function CourseWorld({ course }: { course: Course }) {
   const router = useRouter();
-  const { width, height } = useWindowDimensions();
-  const { states, activeStep, xp, streak, completedSteps, totalSteps, percent } = useProgress();
-  const name = useAuthStore((s) => s.user?.name ?? '');
-  const { steps, units } = course;
+  const insets = useSafeAreaInsets();
+  const { states, activeStep, xp, streak, completedSteps, totalSteps, percent, characterId } = useProgress();
+  const userId = useAuthStore((s) => s.user?.id ?? '');
 
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const { onScroll, scrollY } = useScreenScroll();
-  const firstVisit = useRef(true);
+  const cardBottom = tabBarTop(insets.bottom) + CARD_GAP;
+  // The world is laid out under the header, so its covered strip is measured from the bottom of the screen.
+  const bottomOverlay = cardBottom + NEXT_STEP_CARD_HEIGHT;
+  // The character stands in front of the first unfinished step (or at the finish once there is none).
+  const standingIndex = activeStep ? activeStep.index : course.steps.length;
 
-  // Jump to the active lesson when the app opens; glide to the new one when coming back after finishing a step.
-  const activeId = activeStep?.id;
-  useFocusEffect(
-    useCallback(() => {
-      const target = steps.find((s) => s.id === activeId) ?? steps[steps.length - 1];
-      if (!target) return;
-      const animated = !firstVisit.current;
-      const timer = setTimeout(
-        () => scrollRef.current?.scrollTo({ y: scrollYForStep(target, height - 220), animated }),
-        animated ? 350 : 0,
-      );
-      firstVisit.current = false;
-      return () => clearTimeout(timer);
-    }, [activeId, steps, height, scrollRef]),
+  const open = useCallback(
+    (step: Step) => router.push(step.kind === 'lesson' ? `/lesson/${step.id}` : `/quiz/${step.id}`),
+    [router],
   );
-
-  const open = (step: Step) => {
-    router.push(step.kind === 'lesson' ? `/lesson/${step.id}` : `/quiz/${step.id}`);
-  };
-  const locked = () => showToast('Өмнөх хичээлээ эхлээд дуусгана уу');
+  const locked = useCallback(() => showToast('Өмнөх хичээлээ эхлээд дуусгана уу'), []);
+  const chooseCourse = useCallback(() => router.navigate('/courses'), [router]);
 
   return (
     <>
-      <ProgressHeader
-        name={name}
+      <HomeHeader
         courseTitle={course.title}
         xp={xp}
         streak={streak}
         completed={completedSteps}
         total={totalSteps}
         percent={percent}
-        scrollY={scrollY}
+        onChangeCourse={chooseCourse}
       />
-      <Animated.ScrollView
-        ref={scrollRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: LIST_TOP_PADDING, paddingBottom: TAB_BAR_CLEARANCE }}
-      >
-        {units.map((unit, unitIndex) => (
-          <PathUnit
-            key={unit.id}
-            unit={unit}
-            unitIndex={unitIndex}
-            unitSteps={steps.filter((s) => s.unitIndex === unitIndex)}
-            states={states}
-            width={width}
-            onOpen={open}
-            onLocked={locked}
-          />
-        ))}
-      </Animated.ScrollView>
+      <View style={styles.fill}>
+        <CrossingWorld
+          key={course.id}
+          course={course}
+          states={states}
+          standingIndex={standingIndex}
+          characterId={characterId}
+          memoryKey={`${userId}:${course.id}`}
+          bottomOverlay={bottomOverlay}
+          onOpenStep={open}
+          onLockedStep={locked}
+        />
+        <NextStepCard step={activeStep} bottom={cardBottom} onStart={open} onChooseCourse={chooseCourse} />
+      </View>
     </>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

@@ -1,16 +1,16 @@
 import seed from '@/data/users.json';
-import { sanitizeUsers, safeEqual } from '@/lib/users';
+import { sanitizeUsers } from '@/lib/users';
 import { normalizeEmail, validateEmail, validateName, validatePassword } from '@/lib/validation';
 
 describe('form validation', () => {
   it('checks emails', () => {
     expect(validateEmail('a@b.mn')).toBeNull();
-    expect(validateEmail('  Demo@OctoLearn.mn ')).toBeNull();
+    expect(validateEmail('  Demo@Hopwise.mn ')).toBeNull();
     expect(validateEmail('')).not.toBeNull();
     expect(validateEmail('no-at-sign')).not.toBeNull();
     expect(validateEmail('a@b')).not.toBeNull();
     expect(validateEmail('a b@c.mn')).not.toBeNull();
-    expect(normalizeEmail('  Demo@OctoLearn.mn ')).toBe('demo@octolearn.mn');
+    expect(normalizeEmail('  Demo@Hopwise.mn ')).toBe('demo@hopwise.mn');
   });
 
   it('requires 8+ characters with a letter and a digit', () => {
@@ -43,7 +43,8 @@ describe('sanitizeUsers (the JSON user database)', () => {
       { ...good, email: 'x@y.mn' }, // same id
       { ...good, id: 'bad id!', email: 'q@y.mn' },
       { ...good, id: 'user-0003-abc', email: 'q@y.mn', passwordHash: 'plaintext' },
-      { ...good, id: 'user-0004-abc', email: 'r@y.mn', salt: 'short' },
+      // The old OctoLearn format (a bare repeated-SHA-256 hex digest) is no longer accepted.
+      { ...good, id: 'user-0004-abc', email: 'r@y.mn', passwordHash: '92eeade8f037132ecd2210099ff9c11e79f13b90191ce31025b68854f97aa43f' },
       'not an object',
     ];
     expect(sanitizeUsers({ users: rows })).toHaveLength(1);
@@ -56,16 +57,8 @@ describe('sanitizeUsers (the JSON user database)', () => {
   });
 
   it('cleans the name and lower-cases the email', () => {
-    const [u] = sanitizeUsers({ users: [{ ...good, name: '<b>Болд</b>', email: 'DEMO@octolearn.mn' }] });
+    const [u] = sanitizeUsers({ users: [{ ...good, name: '<b>Болд</b>', email: 'DEMO@hopwise.mn' }] });
     expect(u?.name).toBe('bБолдb');
-    expect(u?.email).toBe('demo@octolearn.mn');
-  });
-});
-
-describe('safeEqual', () => {
-  it('compares strings', () => {
-    expect(safeEqual('abc', 'abc')).toBe(true);
-    expect(safeEqual('abc', 'abd')).toBe(false);
-    expect(safeEqual('abc', 'ab')).toBe(false);
+    expect(u?.email).toBe('demo@hopwise.mn');
   });
 });

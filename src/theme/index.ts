@@ -1,49 +1,60 @@
 import { useColorScheme } from 'react-native';
 
 /**
- * One accent colour (violet) for everything interactive. White surfaces, thin borders, no gradients.
- * Green/red/amber appear only as meaning (correct / wrong / reward), never as decoration.
+ * One accent colour (sky blue, the "хөх тэнгэр" of the brand) for everything interactive.
+ * Gold is only for rewards (XP, streak, trophies); green and red only mean right and wrong.
+ * The voxel world has its own palettes in `theme/world.ts`, so the scenery can be colourful
+ * while the screens around it stay quiet.
+ *
+ * Every text/background pair below meets WCAG AA (4.5:1) for normal text:
+ * - `accent` with `onAccent` text, and `accent` as text on `bg` / `accentSoft`;
+ * - `success` / `danger` as text on `bg`; `rewardText` on `bg` and `rewardSoft`.
+ * In dark mode the accent is light, so `onAccent` turns dark (light-blue button, ink text).
+ * `onAccent` is also the text/icon colour on solid `success` and `danger` fills.
  */
 const light = {
   bg: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceAlt: '#F6F6FA',
-  text: '#1A1A24',
-  textMuted: '#6A6A7C',
-  border: '#E5E5EE',
-  accent: '#6C47E0',
-  accentSoft: '#F1EDFD',
+  surfaceAlt: '#F3F5F9',
+  text: '#141820',
+  textMuted: '#5D6675',
+  border: '#E2E6ED',
+  accent: '#1F64E0',
+  accentSoft: '#E8F0FE',
   onAccent: '#FFFFFF',
-  success: '#17A468',
-  successSoft: '#DDF4E8',
-  danger: '#E5484D',
-  dangerSoft: '#FDE8E8',
-  reward: '#F0A020',
-  rewardSoft: '#FFF0C2',
-  locked: '#EAEAF1',
-  lockedIcon: '#A3A3B5',
-  video: '#15141C',
-  shadow: '#1A1A24',
+  success: '#12804D',
+  successSoft: '#E2F4EA',
+  danger: '#D93036',
+  dangerSoft: '#FDECEC',
+  /** Bright gold for reward icons and fills. Too light for text: use `rewardText` for words. */
+  reward: '#F2A20C',
+  rewardText: '#8F5400',
+  rewardSoft: '#FFF3D6',
+  locked: '#ECEFF3',
+  lockedIcon: '#97A0AF',
+  video: '#0B0D12',
+  shadow: '#0F1726',
 };
 
 const dark: typeof light = {
-  bg: '#101016',
-  surface: '#1A1A23',
-  surfaceAlt: '#23232E',
-  text: '#F3F1FC',
-  textMuted: '#A8A4C0',
-  border: '#2E2E3B',
-  accent: '#8D74F5',
-  accentSoft: '#272244',
-  onAccent: '#FFFFFF',
-  success: '#2BC584',
-  successSoft: '#163027',
-  danger: '#F2686C',
-  dangerSoft: '#3A2024',
-  reward: '#F7B84B',
-  rewardSoft: '#3A2F17',
-  locked: '#292933',
-  lockedIcon: '#6F6B88',
+  bg: '#0E1116',
+  surface: '#161A21',
+  surfaceAlt: '#1E232C',
+  text: '#EEF1F6',
+  textMuted: '#A3ACBA',
+  border: '#2A303B',
+  accent: '#6F9BFF',
+  accentSoft: '#1B2740',
+  onAccent: '#0B1220',
+  success: '#3DD68C',
+  successSoft: '#12291F',
+  danger: '#FF6B6B',
+  dangerSoft: '#3A1D20',
+  reward: '#FFB938',
+  rewardText: '#FFC966',
+  rewardSoft: '#33270F',
+  locked: '#252A33',
+  lockedIcon: '#697386',
   video: '#000000',
   shadow: '#000000',
 };
@@ -56,7 +67,10 @@ export function useTheme() {
   return { colors: isDark ? dark : light, isDark };
 }
 
-/** Very light shadow, used only for things that float (the tab bar). */
+/** Palettes by name, for code that is not a component (tests, the config check). */
+export const palettes = { light, dark } as const;
+
+/** Very light shadow, used only for things that float (the tab bar, the world's labels). */
 export function cardShadow(color: string, strength = 1) {
   return {
     shadowColor: color,
@@ -70,7 +84,7 @@ export function cardShadow(color: string, strength = 1) {
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
 
-/** Minimum size of anything tappable (≥ 48dp / 44pt, as the brief requires). */
+/** Minimum size of anything tappable (≥ 48dp / 44pt). */
 export const HIT = 48;
 
 /** Nunito supports Mongolian Cyrillic including Ү and Ө. Loaded in the root layout. */

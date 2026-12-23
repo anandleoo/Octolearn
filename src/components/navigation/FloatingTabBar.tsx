@@ -27,10 +27,16 @@ interface TabConfig {
 const TABS: Record<string, TabConfig> = {
   index: { label: 'Нүүр', icon: 'home' },
   courses: { label: 'Хичээл', icon: 'book' },
+  characters: { label: 'Дүрүүд', icon: 'characters' },
   profile: { label: 'Профайл', icon: 'user' },
 };
 
 const ITEM = 56; // width of an icon-only item (also its height)
+const BAR_PADDING = 6;
+const BAR_BORDER = 1;
+/** Gap between the bar and the bottom of the screen (or the home indicator). */
+const BAR_LIFT = 4;
+const MIN_BOTTOM_INSET = 12;
 const LABEL_GAP = 4;
 /** Label font size, and a width estimate for it: Nunito Bold is roughly 0.62em per Cyrillic letter, plus padding. */
 const LABEL_SIZE = 15;
@@ -102,7 +108,7 @@ export function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarPr
   const collapse = useDerivedValue(() => withSpring(collapsed.value, motion.softSpring));
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) + 4 }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, MIN_BOTTOM_INSET) + BAR_LIFT }]}>
       <View
         accessibilityRole="tablist"
         style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.border }, cardShadow(colors.shadow)]}
@@ -133,15 +139,20 @@ export function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarPr
 /** How much space screens must leave at the bottom so content isn't hidden behind the bar. */
 export const TAB_BAR_CLEARANCE = 110;
 
+/** Distance from the bottom of the screen to the top edge of the bar, for things that float just above it. */
+export function tabBarTop(bottomInset: number): number {
+  return Math.max(bottomInset, MIN_BOTTOM_INSET) + BAR_LIFT + ITEM + 2 * (BAR_PADDING + BAR_BORDER);
+}
+
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    padding: 6,
+    padding: BAR_PADDING,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: BAR_BORDER,
   },
   item: {
     height: ITEM,

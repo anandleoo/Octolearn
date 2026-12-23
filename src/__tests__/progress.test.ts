@@ -5,6 +5,7 @@ import {
   applyQuizSubmit,
   applySetCourse,
   emptyProgress,
+  mergeProgress,
   sanitizeProgress,
   summarize,
 } from '@/lib/progress';
@@ -241,5 +242,39 @@ describe('multiple courses', () => {
   it('drops forged completions that skip a step in the second course', () => {
     const p = sanitizeProgress({ completedLessons: [secondFirst?.id, secondLesson(2)?.id] });
     expect(p.completedLessons).toEqual([secondFirst?.id]);
+  });
+});
+
+describe('mergeProgress (two devices, one learner)', () => {
+  const phone = finishLessons(3);
+  const tablet = (() => {
+    const p = finishLessons(5);
+    const r = applyQuizSubmit(p, 'u1-quiz', 2, '2026-11-05'); // a failed attempt, on another day
+    if (!r.ok) throw new Error('quiz refused');
+    return r.next;
+  })();
+  const progressFields = (p: PersistedProgress) => ({
+    completedLessons: [...p.completedLessons].sort(),
+    quizzes: p.quizzes,
+    activity: p.activity,
+  });
+
+  it('keeps all work from both copies', () => {
+    const merged = mergeProgress(phone, tablet);
+    expect(merged.completedLessons).toHaveLength(5);
+    expect(merged.quizzes['u1-quiz']).toEqual({ bestPercent: 40, attempts: 1 });
+    expect(Object.keys(merged.activity).sort()).toEqual([DAY, '2026-11-05']);
+  });
+
+  it('gives the same answer in either order, and when repeated', () => {
+    const once = mergeProgress(phone, tablet);
+    expect(progressFields(mergeProgress(tablet, phone))).toEqual(progressFields(once));
+    expect(progressFields(mergeProgress(once, tablet))).toEqual(progressFields(once));
+    expect(progressFields(mergeProgress(once, once))).toEqual(progressFields(once));
+  });
+
+  it('still refuses forged progress coming from the other copy', () => {
+    const forged = { ...emptyProgress(), completedLessons: ['u2-l1', 'u3-l5'] };
+    expect(mergeProgress(phone, forged).completedLessons).toEqual(phone.completedLessons);
   });
 });

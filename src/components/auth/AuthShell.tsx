@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
-import { radius, useTheme } from '@/theme';
+import { BRAND } from '@/config/brand';
+import { useTheme } from '@/theme';
 
+import { BrandMark } from '../brand/BrandMark';
 import { AppText } from '../ui/AppText';
-import { OctoMark } from '../ui/OctoMark';
 import { Reveal } from '../ui/Reveal';
 import { Screen } from '../ui/Screen';
 
@@ -29,13 +30,16 @@ export function AuthShell({ title, subtitle, screen, children, footer }: AuthShe
           showsVerticalScrollIndicator={false}
         >
           <Reveal once={screen} style={styles.header}>
-            <View style={styles.brand} accessibilityLabel="OctoLearn">
-              <View style={[styles.logo, { backgroundColor: colors.accent }]}>
-                <OctoMark size={34} color={colors.onAccent} />
+            <View style={styles.brand} accessible accessibilityLabel={`${BRAND.name}. ${BRAND.tagline}`}>
+              <BrandMark size={56} />
+              <View>
+                <AppText variant="title" style={{ color: colors.text }}>
+                  {BRAND.name}
+                </AppText>
+                <AppText variant="caption" color="textMuted">
+                  {BRAND.tagline}
+                </AppText>
               </View>
-              <AppText variant="title" style={{ color: colors.text }}>
-                OctoLearn
-              </AppText>
             </View>
             <AppText variant="display" accessibilityRole="header">
               {title}
@@ -61,7 +65,6 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 32, paddingBottom: 24, gap: 28 },
   header: { gap: 8 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  logo: { width: 56, height: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   form: { gap: 16 },
   footer: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6, flexWrap: 'wrap' },
 });

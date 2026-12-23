@@ -19,7 +19,7 @@ interface StepGateProps {
 
 /**
  * The route guard for lesson and quiz screens.
- * A deep link like octolearn://lesson/u2-l5 must not skip the path, and a made-up id must not crash.
+ * A deep link like hopwise://lesson/u2-l5 must not skip the path, and a made-up id must not crash.
  * So: (1) the id must look like an id, (2) it must exist, (3) it must not be locked.
  * Only then are the children rendered.
  */

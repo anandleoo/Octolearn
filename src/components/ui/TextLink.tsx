@@ -1,7 +1,7 @@
 import { PressableScale } from './PressableScale';
 import { AppText } from './AppText';
 
-/** Small violet text button, for "Бүртгүүлэх" style links. */
+/** Small accent-coloured text button, for "Бүртгүүлэх" style links. */
 export function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <PressableScale onPress={onPress} accessibilityRole="link" accessibilityLabel={label} hitSlop={10} scaleTo={0.97}>
